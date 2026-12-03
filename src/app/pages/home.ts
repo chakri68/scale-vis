@@ -60,6 +60,12 @@ export function mountHome(root: HTMLElement, index: SearchIndex): Page {
     navigate(compareHash(all[i].id, all[j].id));
   });
 
+  const play = el("a", {
+    class: "btn home__play",
+    href: "#/play",
+    text: "🎯 Guess the Size",
+  });
+
   const page = el("div", { class: "home" }, [
     el("h1", { class: "home__title", text: "SCALE-VIS" }),
     el("p", {
@@ -73,7 +79,7 @@ export function mountHome(root: HTMLElement, index: SearchIndex): Page {
       compareBtn,
     ]),
     popular,
-    surprise,
+    el("div", { class: "home__extras" }, [surprise, play]),
   ]);
 
   root.appendChild(page);

@@ -4,10 +4,12 @@
 //   #/                          home
 //   #/c/<a>/<b>                 compare a vs b (default mode)
 //   #/c/<a>/<b>?m=length|height|weight
+//   #/play                      guess-the-size game
 import type { Mode } from "./state";
 
 export type Route =
   | { name: "home" }
+  | { name: "play" }
   | { name: "compare"; a: string; b: string; mode?: Mode };
 
 const MODES: ReadonlySet<string> = new Set(["length", "height", "top", "weight"]);
@@ -23,6 +25,7 @@ export function parseHash(hash: string = location.hash): Route {
     const mode = m && MODES.has(m) ? (m as Mode) : undefined;
     return { name: "compare", a: parts[1], b: parts[2], mode };
   }
+  if (parts[0] === "play") return { name: "play" };
   return { name: "home" };
 }
 

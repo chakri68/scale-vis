@@ -29,7 +29,7 @@ import type { SpatialMode } from "../app/state";
  * zoom in, ppm rises, the chosen spacing steps down (10m → 5m → 2m → 1m …), and
  * a finer grid appears on its own. That's the "more sub-grid when zoomed in".
  */
-function niceGridMeters(ppm: number): number {
+export function niceGridMeters(ppm: number): number {
   const raw = GRID_TARGET_PX / ppm; // meters that would fill the target px
   const pow = Math.pow(10, Math.floor(Math.log10(raw)));
   const n = raw / pow; // 1..10
