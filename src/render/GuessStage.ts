@@ -11,7 +11,7 @@ import { el, clear } from "./dom";
 import { stageColor } from "./stage-color";
 import { tween } from "./anim";
 import { niceGridMeters } from "./SpatialStage";
-import { askDim, askMeters, askWord, boxAt, fitPPM, type View } from "../game";
+import { askDim, askMeters, askWord, boxAt, fitPPM } from "../game";
 import {
   GAME_HEADROOM,
   GAME_MIN_GLYPH_PX,
@@ -47,8 +47,7 @@ export class GuessStage {
 
   private reference!: Item;
   private mystery!: Item;
-  private view: View = "side";
-  private guess = 1; // meters along the dimension this round asks (length, height or width)
+  private guess = 1; // meters along the dimension this round asks (length or height)
   private truthShown = 0; // tweened asked size of the revealed truth
   private revealed = false;
 
@@ -76,12 +75,10 @@ export class GuessStage {
     this.ro.observe(container);
   }
 
-  setRound(reference: Item, mystery: Item, view: View, initialGuess: number) {
+  setRound(reference: Item, mystery: Item, initialGuess: number) {
     this.cancelAnim();
     this.reference = reference;
     this.mystery = mystery;
-    this.view = view;
-    this.container.classList.toggle("is-top", view === "top");
     this.revealed = false;
     this.container.classList.remove("is-revealed");
     this.buildNodes();
@@ -107,7 +104,7 @@ export class GuessStage {
     this.cancelAnim();
     this.revealed = true;
     this.container.classList.add("is-revealed");
-    const truth = askMeters(this.mystery, this.view);
+    const truth = askMeters(this.mystery);
     const fromPPM = this.ppm;
     const fromX = this.originX;
     const from = this.guess;
@@ -139,7 +136,6 @@ export class GuessStage {
       "stage--spatial",
       "stage--guess",
       "is-revealed",
-      "is-top",
     );
   }
 
@@ -156,8 +152,8 @@ export class GuessStage {
   private frame(mysterySizes: number[]) {
     const { w, h } = this.viewport();
     const groundY = h * GROUND_FRAC;
-    const refBox = boxAt(this.reference, this.view, askMeters(this.reference, this.view));
-    const boxes = mysterySizes.map((m) => boxAt(this.mystery, this.view, m));
+    const refBox = boxAt(this.reference, askMeters(this.reference));
+    const boxes = mysterySizes.map((m) => boxAt(this.mystery, m));
     const mysBox = {
       w: Math.max(...boxes.map((b) => b.w)),
       h: Math.max(...boxes.map((b) => b.h)),
@@ -175,7 +171,7 @@ export class GuessStage {
   private refit(animate: boolean) {
     this.cancelAnim();
     const sizes = this.revealed
-      ? [Math.max(this.guess, askMeters(this.mystery, this.view))]
+      ? [Math.max(this.guess, askMeters(this.mystery))]
       : [this.guess * GAME_HEADROOM];
     const target = this.frame(sizes);
     if (!animate) {
@@ -194,7 +190,7 @@ export class GuessStage {
   }
 
   private anchorX() {
-    const refW = boxAt(this.reference, this.view, askMeters(this.reference, this.view)).w * this.ppm;
+    const refW = boxAt(this.reference, askMeters(this.reference)).w * this.ppm;
     return this.originX + refW + ITEM_GAP;
   }
 
@@ -202,7 +198,7 @@ export class GuessStage {
   private clampGuess(m: number): number {
     const { w, h } = this.viewport();
     const groundY = h * GROUND_FRAC;
-    const unit = boxAt(this.mystery, this.view, 1); // meters of box per meter asked
+    const unit = boxAt(this.mystery, 1); // meters of box per meter asked
     const maxByW = (w - EDGE - this.anchorX()) / (unit.w * this.ppm);
     const maxByH = (groundY - EDGE) / (unit.h * this.ppm);
     const min = GAME_MIN_GLYPH_PX / (Math.max(unit.w, unit.h) * this.ppm);
@@ -231,19 +227,19 @@ export class GuessStage {
     cs.setProperty("--grid-oy", `${groundY}px`);
 
     // Reference: true size, labelled.
-    const refBox = boxAt(this.reference, this.view, askMeters(this.reference, this.view));
+    const refBox = boxAt(this.reference, askMeters(this.reference));
     this.place(this.ref, this.originX, groundY, refBox.w * ppm, refBox.h * ppm);
 
     // Guess (and, after reveal, the truth) share one anchor: bottom-left.
     const ax = this.anchorX();
-    const g = boxAt(this.mystery, this.view, this.guess);
+    const g = boxAt(this.mystery, this.guess);
     this.place(this.guessFig, ax, groundY, g.w * ppm, g.h * ppm);
     this.guessFig.tag.textContent = this.revealed
       ? `guess ${fmtMeters(this.guess)}`
       : `${fmtMeters(this.guess)}?`;
 
     if (this.revealed) {
-      const t = boxAt(this.mystery, this.view, this.truthShown);
+      const t = boxAt(this.mystery, this.truthShown);
       this.place(this.truthFig, ax, groundY, t.w * ppm, t.h * ppm);
       this.truthFig.tag.textContent = `actual ${fmtMeters(this.truthShown)}`;
       // Two tags at one anchor collide when the guess is close; push the
@@ -279,8 +275,7 @@ export class GuessStage {
         style: `--hue:${stageColor(item, { role })}`,
       });
       const silhouette = el("div", { class: "stage__silhouette" });
-      const mask = this.view === "top" ? item.maskTop : item.maskSide;
-      silhouette.style.setProperty("--src", `url("${mask}")`);
+      silhouette.style.setProperty("--src", `url("${item.maskSide}")`);
       silhouette.style.setProperty("--flip", flip ? "-1" : "1");
       const tag = el("div", { class: "guess__tag" });
       const fig: Figure = { root, silhouette, tag };
@@ -294,8 +289,8 @@ export class GuessStage {
     };
 
     this.ref = mk(this.reference, 0, false, "guess__ref", true);
-    const dim = askWord(askDim(this.reference, this.view));
-    this.ref.tag.textContent = `${fmtMeters(askMeters(this.reference, this.view))} ${dim}`;
+    const dim = askWord(askDim(this.reference));
+    this.ref.tag.textContent = `${fmtMeters(askMeters(this.reference))} ${dim}`;
     // Truth first so the guess paints over it; the guess goes ghostly on reveal.
     this.truthFig = mk(this.mystery, 1, true, "guess__truth", false);
     this.guessFig = mk(this.mystery, 1, true, "guess__guess", true);
@@ -319,7 +314,7 @@ export class GuessStage {
     const groundY = rect.height * GROUND_FRAC;
     const dx = e.clientX - rect.left - this.anchorX();
     const up = groundY - (e.clientY - rect.top);
-    const unit = boxAt(this.mystery, this.view, 1); // box per meter asked
+    const unit = boxAt(this.mystery, 1); // box per meter asked
     // Least-squares fit of (dx, up) to k·(unit.w, unit.h) in px, then to meters.
     const k =
       (dx * unit.w + up * unit.h) / ((unit.w * unit.w + unit.h * unit.h) * this.ppm);

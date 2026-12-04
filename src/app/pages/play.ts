@@ -8,6 +8,7 @@ import {
   askDim,
   askMeters,
   askWord,
+  inThemes,
   openingGuess,
   pickRounds,
   scoreEmoji,
@@ -18,11 +19,23 @@ import {
 } from "../../game";
 import { GAME_ROUNDS } from "../../config";
 import type { SearchIndex } from "../../data/search";
+import type { Category } from "../../data/schema";
 import { compareHash } from "../router";
 import { copyText } from "../clipboard";
 import type { Page } from "./home";
 
 const BEST_KEY = "scale-vis:guess-best";
+const THEMES_KEY = "scale-vis:guess-themes";
+
+const THEME_LABEL: Record<Category, string> = {
+  dinosaur: "Dinosaurs",
+  animal: "Animals",
+  vehicle: "Vehicles",
+  object: "Objects",
+  human: "Humans",
+  structure: "Structures",
+  space: "Space",
+};
 
 interface Result {
   round: Round;
@@ -30,8 +43,8 @@ interface Result {
   score: Score;
 }
 
-const word = (r: Round) => askWord(askDim(r.mystery, r.view));
-const truthOf = (r: Round) => askMeters(r.mystery, r.view);
+const word = (r: Round) => askWord(askDim(r.mystery));
+const truthOf = (r: Round) => askMeters(r.mystery);
 
 function readBest(): number {
   try {
@@ -45,6 +58,27 @@ function writeBest(n: number) {
     localStorage.setItem(BEST_KEY, String(n));
   } catch {
     /* private mode — the best score just doesn't persist */
+  }
+}
+
+/** Saved theme selection, limited to themes that still exist. Null: none saved. */
+function readThemes(available: readonly Category[]): Set<Category> | null {
+  try {
+    const raw = localStorage.getItem(THEMES_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved)) return null;
+    const picked = available.filter((c) => saved.includes(c));
+    return picked.length > 0 ? new Set(picked) : null;
+  } catch {
+    return null;
+  }
+}
+function writeThemes(themes: ReadonlySet<Category>) {
+  try {
+    localStorage.setItem(THEMES_KEY, JSON.stringify([...themes]));
+  } catch {
+    /* private mode — the selection just doesn't persist */
   }
 }
 
@@ -63,7 +97,12 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
   let rounds: Round[] = [];
   let results: Result[] = [];
   let i = 0;
-  let phase: "guess" | "revealing" | "result" | "done" = "guess";
+  let phase: "setup" | "guess" | "revealing" | "result" | "done" = "setup";
+
+  // Themes = item categories, in the order they first appear in the data.
+  const available = [...new Set(index.all.map((it) => it.category))];
+  const countOf = (c: Category) => index.all.filter((it) => it.category === c).length;
+  let themes: Set<Category> = readThemes(available) ?? new Set(available);
 
   const roundLabel = el("span", { class: "play__meta-v" });
   const scoreLabel = el("span", { class: "play__meta-v", text: "0" });
@@ -100,8 +139,77 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
     return b;
   };
 
+  const setup = () => {
+    phase = "setup";
+    stage?.destroy();
+    stage = null;
+    clear(stageHost);
+    roundLabel.textContent = "–";
+    scoreLabel.textContent = "0";
+
+    const chips = el("div", { class: "play__themes" });
+    const startBtn = btn("Start", "primary", () => {
+      if (phase === "setup" && canStart()) start();
+    });
+    const status = el("div", { class: "play__hint" });
+    const canStart = () => pickRounds(inThemes(index.all, themes), 1).length > 0;
+
+    const refresh = () => {
+      clear(chips);
+      for (const c of available) {
+        const on = themes.has(c);
+        const chip = el(
+          "button",
+          { class: `chip play__theme${on ? " on" : ""}`, type: "button", "aria-pressed": String(on) },
+          [THEME_LABEL[c], el("span", { class: "play__theme-n", text: String(countOf(c)) })],
+        );
+        chip.addEventListener("click", () => {
+          if (on) themes.delete(c);
+          else themes.add(c);
+          writeThemes(themes);
+          refresh();
+        });
+        chips.appendChild(chip);
+      }
+      const ok = canStart();
+      startBtn.disabled = !ok;
+      status.textContent =
+        themes.size === 0
+          ? "Pick at least one theme."
+          : ok
+            ? `${inThemes(index.all, themes).length} things in the mix.`
+            : "Not enough comparable things in these themes: add another.";
+    };
+
+    const setAll = (on: boolean) => {
+      themes = new Set(on ? available : []);
+      writeThemes(themes);
+      refresh();
+    };
+
+    stageHost.appendChild(
+      el("div", { class: "stage play__summary play__setup" }, [
+        el("div", { class: "play__summary-k", text: "themes" }),
+        el("div", { class: "play__setup-title", text: "What should show up?" }),
+        chips,
+        el("div", { class: "play__setup-all" }, [
+          btn("All", "play__link-btn", () => setAll(true)),
+          btn("None", "play__link-btn", () => setAll(false)),
+        ]),
+      ]),
+    );
+    clear(prompt);
+    prompt.append(
+      el("div", { class: "play__q", text: `${GAME_ROUNDS} rounds. Guess how big each thing is.` }),
+      status,
+    );
+    clear(actions);
+    actions.append(el("a", { class: "btn", href: "#/", text: "Home" }), startBtn);
+    refresh();
+  };
+
   const start = () => {
-    rounds = pickRounds(index.all, GAME_ROUNDS);
+    rounds = pickRounds(inThemes(index.all, themes), GAME_ROUNDS);
     results = [];
     i = 0;
     scoreLabel.textContent = "0";
@@ -120,18 +228,15 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
   const beginRound = () => {
     phase = "guess";
     const round = rounds[i];
-    const { mystery, reference, view } = round;
+    const { mystery, reference } = round;
     roundLabel.textContent = `${i + 1}/${rounds.length}`;
-    const initial = openingGuess(reference, view);
-    stage!.setRound(reference, mystery, view, initial);
+    const initial = openingGuess(reference);
+    stage!.setRound(reference, mystery, initial);
     guessReadout.textContent = fmtMeters(stage!.getGuess());
 
     clear(prompt);
     prompt.append(
       el("div", { class: "play__q" }, [
-        view === "top"
-          ? el("span", { class: "play__view", text: "top-down" })
-          : "",
         "How ",
         word(round),
         " is a ",
@@ -195,11 +300,7 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
     actions.append(
       el("a", {
         class: "play__link",
-        href: compareHash(
-          round.reference.id,
-          round.mystery.id,
-          round.view === "top" ? "top" : undefined,
-        ),
+        href: compareHash(round.reference.id, round.mystery.id),
         text: "compare these →",
       }),
       btn(last ? "See results" : "Next round →", "primary", next),
@@ -287,6 +388,7 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
     actions.append(
       shareBtn,
       el("a", { class: "btn", href: "#/", text: "Home" }),
+      btn("Change themes", "", setup),
       btn("Play again", "primary", start),
     );
     roundLabel.textContent = "done";
@@ -307,6 +409,9 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
         e.preventDefault();
         submit();
       }
+    } else if (phase === "setup" && e.key === "Enter") {
+      e.preventDefault();
+      if (pickRounds(inThemes(index.all, themes), 1).length > 0) start();
     } else if (phase === "result" && e.key === "Enter") {
       e.preventDefault();
       next();
@@ -314,7 +419,7 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
   };
   window.addEventListener("keydown", onKey);
 
-  start();
+  setup();
 
   return {
     destroy: () => {

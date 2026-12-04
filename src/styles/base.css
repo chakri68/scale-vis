@@ -71,6 +71,12 @@ button {
   border-color: var(--accent-dim);
 }
 
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 /* Small square icon buttons — muted, warm on hover. */
 .icon-btn {
   width: 26px;

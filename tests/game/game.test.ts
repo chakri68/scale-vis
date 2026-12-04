@@ -3,11 +3,11 @@ import {
   askDim,
   boxAt,
   fitPPM,
+  gameReady,
+  inThemes,
   openingGuess,
   pickRounds,
-  primaryDim,
   scoreGuess,
-  viewReady,
   verdict,
   withinRatio,
 } from "../../src/game";
@@ -20,37 +20,29 @@ const seq = (...xs: number[]) => {
 };
 
 // Art aspects default to matching the numbers exactly (perfect art).
-const it_ = (
-  id: string,
-  length: number,
-  height: number,
-  width = height / 2,
-  topAspect = length / width,
-) => ({
+const it_ = (id: string, length: number, height: number) => ({
   id,
   length,
   height,
-  width,
   anchor: undefined,
   bboxAspect: length / height,
-  topAspect,
 });
 
 const inv = [
-  it_("trex", 12, 4.7, 2.25),
-  it_("human", 0.43, 1.8, 0.58),
-  it_("bus", 11, 4, 3.2),
-  it_("elephant", 6, 4.25, 3.14),
-  it_("chicken", 0.4, 0.35, 0.14),
-  it_("banana", 0.2, 0.175, 0.04),
-  it_("whale", 30, 6, 9.15),
+  it_("trex", 12, 4.7),
+  it_("human", 0.43, 1.8),
+  it_("bus", 11, 4),
+  it_("elephant", 6, 4.25),
+  it_("chicken", 0.4, 0.35),
+  it_("banana", 0.2, 0.175),
+  it_("whale", 30, 6),
 ];
 
-describe("primaryDim", () => {
+describe("askDim", () => {
   it("uses the anchor, else the bigger side", () => {
-    expect(primaryDim({ length: 0.43, height: 1.8 })).toBe("height");
-    expect(primaryDim({ length: 12, height: 4.7 })).toBe("length");
-    expect(primaryDim({ length: 22, height: 12, anchor: "height" })).toBe("height");
+    expect(askDim({ length: 0.43, height: 1.8 })).toBe("height");
+    expect(askDim({ length: 12, height: 4.7 })).toBe("length");
+    expect(askDim({ length: 22, height: 12, anchor: "height" })).toBe("height");
   });
 });
 
@@ -71,29 +63,11 @@ describe("pickRounds", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("asks width from above on top rounds, and only with top-ready art", () => {
-    const badTop = [
-      ...inv,
-      it_("brachio", 22, 12, 4.5, 3.17), // top art 35% off its numbers
-    ];
-    for (let s = 0; s < 20; s++) {
-      const rng = seq((s * 0.173) % 1, 0.2, 0.8, 0.05, 0.55);
-      for (const r of pickRounds(badTop, 8, rng, 1)) {
-        if (r.mystery.id === "brachio") expect(r.view).toBe("side");
-        if (r.view === "top") {
-          expect(viewReady(r.mystery, "top")).toBe(true);
-          expect(viewReady(r.reference, "top")).toBe(true);
-          expect(askDim(r.mystery, r.view)).toBe("width");
-        }
-      }
-    }
-  });
-
   it("leaves an item out of side rounds when its side art disagrees", () => {
-    const badSide = [...inv, { ...it_("tank", 9.77, 2.44, 3.66), bboxAspect: 3.05 }];
+    const badSide = [...inv, { ...it_("tank", 9.77, 2.44), bboxAspect: 3.05 }];
     for (let s = 0; s < 20; s++) {
       const rng = seq((s * 0.191) % 1, 0.4, 0.75, 0.15);
-      for (const r of pickRounds(badSide, 8, rng, 0)) {
+      for (const r of pickRounds(badSide, 8, rng)) {
         expect(r.mystery.id).not.toBe("tank");
         expect(r.reference.id).not.toBe("tank");
       }
@@ -102,19 +76,11 @@ describe("pickRounds", () => {
 
   it("lets an item play when the drawing spans the asked dimension, appendages aside", () => {
     // Antennas push the art 25% over the roof height, but length spans it.
-    const tank = { ...it_("tank", 9.77, 2.44, 3.66), bboxAspect: 3.05, artExtent: { side: "length" as const } };
-    expect(viewReady(tank, "side")).toBe(true);
-    // A raised-neck pterosaur: only the wingspan spans the top drawing.
-    const quetz = { ...it_("quetz", 5.5, 5.0, 10.5), topAspect: 0.85, artExtent: { top: "width" as const } };
-    expect(viewReady(quetz, "top")).toBe(true);
-    // Declared spanning dim isn't the asked one: no "how wide?" round.
-    const spino = { ...it_("spino", 14, 4.6, 2.0), topAspect: 4.0, artExtent: { top: "length" as const } };
-    expect(viewReady(spino, "top")).toBe(false);
-  });
-
-  it("never asks from above when the top chance is 0", () => {
-    const rounds = pickRounds(inv, 5, seq(0.3, 0.7, 0.1, 0.9), 0);
-    expect(rounds.every((r) => r.view === "side")).toBe(true);
+    const tank = { ...it_("tank", 9.77, 2.44), bboxAspect: 3.05, artExtent: { side: "length" as const } };
+    expect(gameReady(tank)).toBe(true);
+    // Declared spanning dim isn't the asked one: sits out.
+    const giraffe = { ...it_("giraffe", 4.5, 5.5), bboxAspect: 1.2, artExtent: { side: "length" as const } };
+    expect(gameReady(giraffe)).toBe(false);
   });
 
   it("skips items with no fair partner instead of forcing a lopsided round", () => {
@@ -126,11 +92,26 @@ describe("pickRounds", () => {
 describe("openingGuess", () => {
   it("depends only on the reference, within [½, 2]×", () => {
     const human = inv[1];
-    expect(openingGuess(human, "side", () => 0)).toBeCloseTo(0.9);
-    expect(openingGuess(human, "side", () => 0.5)).toBeCloseTo(1.8);
-    expect(openingGuess(human, "side", () => 1)).toBeCloseTo(3.6);
-    // top rounds start from the reference's width
-    expect(openingGuess(human, "top", () => 0.5)).toBeCloseTo(0.58);
+    expect(openingGuess(human, () => 0)).toBeCloseTo(0.9);
+    expect(openingGuess(human, () => 0.5)).toBeCloseTo(1.8);
+    expect(openingGuess(human, () => 1)).toBeCloseTo(3.6);
+  });
+});
+
+describe("inThemes", () => {
+  const items = [
+    { id: "trex", category: "dinosaur" as const },
+    { id: "bus", category: "vehicle" as const },
+    { id: "cat", category: "animal" as const },
+  ];
+  it("keeps only the chosen categories", () => {
+    expect(inThemes(items, new Set(["dinosaur", "animal"] as const)).map((i) => i.id)).toEqual([
+      "trex",
+      "cat",
+    ]);
+  });
+  it("treats an empty selection as everything", () => {
+    expect(inThemes(items, new Set())).toHaveLength(3);
   });
 });
 
@@ -168,26 +149,20 @@ describe("verdict", () => {
   });
 });
 
-describe("viewReady without a declared extent", () => {
-  it("trusts art only when both axes agree with the numbers", () => {
-    expect(viewReady(it_("trex", 12, 4.7, 2.25, 5.32), "top")).toBe(true);
-    expect(viewReady(it_("brachio", 22, 12, 4.5, 3.17), "top")).toBe(false);
-    expect(viewReady(it_("blob", 1, 1, 1, NaN), "top")).toBe(false);
+describe("gameReady without a declared extent", () => {
+  it("trusts art only when it agrees with the numbers", () => {
+    expect(gameReady(it_("trex", 12, 4.7))).toBe(true);
+    expect(gameReady({ ...it_("brachio", 22, 12), bboxAspect: 1.2 })).toBe(false);
+    expect(gameReady({ ...it_("blob", 1, 1), bboxAspect: NaN })).toBe(false);
   });
 });
 
 describe("boxAt", () => {
-  const shape = { width: 1, topAspect: 4 };
   it("scales uniformly from the asked dim using the side art aspect", () => {
-    const trex = { length: 12, height: 4.7, bboxAspect: 2.5, ...shape };
-    expect(boxAt(trex, "side", 6)).toEqual({ w: 6, h: 6 / 2.5 });
-    const human = { length: 0.43, height: 1.8, bboxAspect: 0.25, ...shape };
-    expect(boxAt(human, "side", 2)).toEqual({ w: 0.5, h: 2 });
-  });
-
-  it("top view: width runs up the screen, length along, via the top aspect", () => {
-    const bus = { length: 11, height: 4, bboxAspect: 2.75, width: 3.2, topAspect: 3.4 };
-    expect(boxAt(bus, "top", 2)).toEqual({ w: 2 * 3.4, h: 2 });
+    const trex = { length: 12, height: 4.7, bboxAspect: 2.5 };
+    expect(boxAt(trex, 6)).toEqual({ w: 6, h: 6 / 2.5 });
+    const human = { length: 0.43, height: 1.8, bboxAspect: 0.25 };
+    expect(boxAt(human, 2)).toEqual({ w: 0.5, h: 2 });
   });
 });
 
