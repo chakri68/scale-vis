@@ -137,6 +137,19 @@
   color: var(--hue);
   font-weight: 600;
 }
+/* Badge on top-down rounds, so "how wide" never reads as a side-on question. */
+.play__view {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  vertical-align: 2px;
+}
 .play__guess {
   color: var(--accent);
   font-weight: 700;
