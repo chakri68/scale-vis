@@ -27,3 +27,18 @@ export const NICE_COUNT_MAX = 2000;
 export const HERO_FIT_FRACTION = 0.55; // hero fills this much of stage height
 export const TILE_MIN_PX = 28; // count-tile edge floor
 export const TILE_MAX_PX = 96; // count-tile edge cap
+
+// --- Guess game ---
+export const GAME_ROUNDS = 5;
+// Reference and mystery must be within this factor of each other (by largest
+// extent), or one of them is a smudge and the round is unfair.
+export const GAME_MAX_RATIO = 10;
+// A guess this many times off (either way) scores 0. Scored on log error, so
+// "2× too big" and "half the size" cost the same.
+export const GAME_ZERO_RATIO = 3;
+// Room the camera leaves past the current guess after each refit, so there is
+// always space to keep dragging bigger. Never derived from the answer.
+export const GAME_HEADROOM = 1.6;
+export const GAME_MIN_GLYPH_PX = 14; // smallest a guess can be dragged to
+export const GAME_REFIT_MS = 260; // camera pull-back after a drag
+export const GAME_REVEAL_MS = 900; // guess -> truth grow on submit

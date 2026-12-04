@@ -3,12 +3,14 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/home.css";
 import "./styles/compare.css";
+import "./styles/play.css";
 
 import { loadItems } from "./data/load";
 import { buildIndex } from "./data/search";
 import { onRouteChange, parseHash, navigate } from "./app/router";
 import { mountHome, type Page } from "./app/pages/home";
 import { mountCompare } from "./app/pages/compare";
+import { mountPlay } from "./app/pages/play";
 
 const root = document.getElementById("app")!;
 
@@ -31,6 +33,8 @@ async function boot() {
         return;
       }
       current = mountCompare(root, a, b, route.mode, index);
+    } else if (route.name === "play") {
+      current = mountPlay(root, index);
     } else {
       current = mountHome(root, index);
     }

@@ -46,3 +46,35 @@ export function countUp(
     cancelAnimationFrame(raf);
   };
 }
+
+/**
+ * Drive `frame(t)` with an eased t in [0, 1] over `ms`, ending on exactly 1.
+ * Returns a cancel fn. Reduced motion jumps straight to the end.
+ */
+export function tween(
+  ms: number,
+  frame: (t: number) => void,
+  done?: () => void,
+): () => void {
+  if (prefersReducedMotion() || ms <= 0) {
+    frame(1);
+    done?.();
+    return () => {};
+  }
+  let raf = 0;
+  let start = 0;
+  let cancelled = false;
+  const step = (ts: number) => {
+    if (cancelled) return;
+    if (!start) start = ts;
+    const t = Math.min(1, (ts - start) / ms);
+    frame(easeOutCubic(t));
+    if (t < 1) raf = requestAnimationFrame(step);
+    else done?.();
+  };
+  raf = requestAnimationFrame(step);
+  return () => {
+    cancelled = true;
+    cancelAnimationFrame(raf);
+  };
+}

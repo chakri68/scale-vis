@@ -62,11 +62,26 @@ marker-to-silhouette hatch — a transform scales pixels the browser already
 painted, it doesn't change the `glyphPx` the threshold reads, so a tiny object
 stays a blurry dot forever. So: zoom = data, pan = compositing. Don't mix them.
 
+## Guess the Size
+
+`#/play` (or the 🎯 button on home) is a five-round game. A known item stands
+at its true size; beside it, a mystery item stands at a random size that says
+nothing about the answer. Drag anywhere on the stage (its top-right corner
+follows the pointer), scroll, or use ↑/↓ to resize it, then lock it in. The
+truth grows out of your guess and you score up to 100, on log error, so
+"2× too big" and "half the size" cost the same and 3× off scores 0.
+
+The same honesty rules apply: one ppm for both, one ground line, uniform scale.
+Before you submit, the camera frames only the reference and your guess (with
+headroom to keep growing), never the answer. The pure parts (pairing, scoring,
+fitting) live in `src/game/` and are tested like `src/scale/`.
+
 ## Layout
 
 ```
 src/
   scale/        PURE math — ppm, render-state, camera, count. The correctness story.
+  game/         PURE guess-game logic — pairing, scoring, framing.
   render/       SVG view layer — SpatialStage, QuantityStage, markers, animation.
   app/          hash router, state store, home + compare pages, the item picker.
   data/         items.json + schema + loader (crops SVGs, derives aspect at load).

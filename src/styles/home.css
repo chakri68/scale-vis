@@ -131,6 +131,15 @@
   color: var(--accent);
 }
 
-.home__surprise {
+.home__extras {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
   margin-top: 4px;
+}
+/* An <a> styled as a .btn: keep the button's text colour, not the link amber. */
+.home__play,
+.home__play:hover {
+  color: var(--text);
 }
