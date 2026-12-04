@@ -64,7 +64,9 @@ stays a blurry dot forever. So: zoom = data, pan = compositing. Don't mix them.
 
 ## Guess the Size
 
-`#/play` (or the 🎯 button on home) is a five-round game. A known item stands
+`#/play` (or the 🎯 button on home) is a five-round game. First pick the
+themes you want (dinosaurs, animals, vehicles…); the choice is remembered.
+Every round is side-on. A known item stands
 at its true size; beside it, a mystery item stands at a random size that says
 nothing about the answer. Drag anywhere on the stage (its top-right corner
 follows the pointer), scroll, or use ↑/↓ to resize it, then lock it in. The
@@ -114,8 +116,8 @@ dimension runs exactly edge to edge in each drawing; the app scales by that one,
 and the other axis can carry antennas, tails or a pose. Length is assumed. When
 a different dimension spans a view, say so with `artExtent`, e.g.
 `"artExtent": { "side": "length", "top": "width" }` for the M1 Abrams. That
-view then scales by the named dimension, skips the drift warning, and only plays
-Guess the Size rounds that ask about it.
+view then scales by the named dimension and skips the drift warning; an item
+only plays Guess the Size when its side drawing spans the dimension asked.
 
 ## Stack
 
