@@ -7,8 +7,7 @@ import {
   pickRounds,
   primaryDim,
   scoreGuess,
-  sideReady,
-  topReady,
+  viewReady,
   verdict,
   withinRatio,
 } from "../../src/game";
@@ -82,8 +81,8 @@ describe("pickRounds", () => {
       for (const r of pickRounds(badTop, 8, rng, 1)) {
         if (r.mystery.id === "brachio") expect(r.view).toBe("side");
         if (r.view === "top") {
-          expect(topReady(r.mystery)).toBe(true);
-          expect(topReady(r.reference)).toBe(true);
+          expect(viewReady(r.mystery, "top")).toBe(true);
+          expect(viewReady(r.reference, "top")).toBe(true);
           expect(askDim(r.mystery, r.view)).toBe("width");
         }
       }
@@ -99,7 +98,18 @@ describe("pickRounds", () => {
         expect(r.reference.id).not.toBe("tank");
       }
     }
-    expect(sideReady({ length: 9.77, height: 2.44, bboxAspect: 3.05 })).toBe(false);
+  });
+
+  it("lets an item play when the drawing spans the asked dimension, appendages aside", () => {
+    // Antennas push the art 25% over the roof height, but length spans it.
+    const tank = { ...it_("tank", 9.77, 2.44, 3.66), bboxAspect: 3.05, artExtent: { side: "length" as const } };
+    expect(viewReady(tank, "side")).toBe(true);
+    // A raised-neck pterosaur: only the wingspan spans the top drawing.
+    const quetz = { ...it_("quetz", 5.5, 5.0, 10.5), topAspect: 0.85, artExtent: { top: "width" as const } };
+    expect(viewReady(quetz, "top")).toBe(true);
+    // Declared spanning dim isn't the asked one: no "how wide?" round.
+    const spino = { ...it_("spino", 14, 4.6, 2.0), topAspect: 4.0, artExtent: { top: "length" as const } };
+    expect(viewReady(spino, "top")).toBe(false);
   });
 
   it("never asks from above when the top chance is 0", () => {
@@ -158,11 +168,11 @@ describe("verdict", () => {
   });
 });
 
-describe("topReady", () => {
-  it("trusts top art within tolerance, rejects art that disagrees", () => {
-    expect(topReady({ length: 12, width: 2.25, topAspect: 5.32 })).toBe(true);
-    expect(topReady({ length: 22, width: 4.5, topAspect: 3.17 })).toBe(false);
-    expect(topReady({ length: 1, width: 1, topAspect: NaN })).toBe(false);
+describe("viewReady without a declared extent", () => {
+  it("trusts art only when both axes agree with the numbers", () => {
+    expect(viewReady(it_("trex", 12, 4.7, 2.25, 5.32), "top")).toBe(true);
+    expect(viewReady(it_("brachio", 22, 12, 4.5, 3.17), "top")).toBe(false);
+    expect(viewReady(it_("blob", 1, 1, 1, NaN), "top")).toBe(false);
   });
 });
 

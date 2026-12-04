@@ -115,14 +115,16 @@ function hydrate(item: RawItem, sideSvg: string, topSvg: string): Item {
     ? top.aspect
     : item.length / item.width;
 
-  checkAspect(
+  // A declared artExtent says the other axis is meant to differ (antennas, a
+  // raised neck), so there's no drift to report for that view.
+  if (!item.artExtent?.side) checkAspect(
     item.id,
     "side",
     bboxAspect,
     item.length / item.height,
     "The art's proportions disagree with length/height — redraw or adjust the numbers.",
   );
-  checkAspect(
+  if (!item.artExtent?.top) checkAspect(
     item.id,
     "top",
     topAspect,

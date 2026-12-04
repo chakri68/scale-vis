@@ -107,6 +107,16 @@ from the _actual geometry_, and warns in dev if the art's proportions disagree
 with the numbers you typed. That warning is a real punch-list, not noise —
 either the drawing's wrong or the data is.
 
+Except when neither is. Published dimensions follow their own conventions: a
+tank's height stops at the turret roof (antennas don't count), a pterosaur's
+length depends on whether its neck is up. What has to hold is that **one** real
+dimension runs exactly edge to edge in each drawing; the app scales by that one,
+and the other axis can carry antennas, tails or a pose. Length is assumed. When
+a different dimension spans a view, say so with `artExtent`, e.g.
+`"artExtent": { "side": "length", "top": "width" }` for the M1 Abrams. That
+view then scales by the named dimension, skips the drift warning, and only plays
+Guess the Size rounds that ask about it.
+
 ## Stack
 
 Vite + vanilla TypeScript + vanilla CSS. Zero runtime dependencies — no

@@ -16,6 +16,7 @@ import {
   computeRenderState,
   clampZoom,
   openingCamera,
+  viewProjection,
   type Camera,
   type Projection,
 } from "../scale";
@@ -94,19 +95,17 @@ export class SpatialStage {
     this.reflow();
   }
 
-  // Map the current view onto each item: which real dims fill along/across,
-  // which SVG's aspect, and which dimension is the primary callout.
+  // Map the current view onto each item: which SVG, scaled by the dimension
+  // that spans it (scale/view.ts), and which dimension is the primary callout.
   //   length -> side art, callout length (horizontal)
   //   height -> side art, callout height (vertical)
   //   top    -> top  art, callout width  (vertical)
   private computeProjections() {
     const top = this.mode === "top";
     this.primaryVertical = this.mode !== "length";
-    this.projs = this.items.map((item) => ({
-      along: item.length,
-      across: top ? item.width : item.height,
-      aspect: top ? item.topAspect : item.bboxAspect,
-    }));
+    this.projs = this.items.map((item) =>
+      viewProjection(item, top ? "top" : "side"),
+    );
     this.primaryMeters = this.items.map((item) =>
       this.mode === "length"
         ? item.length

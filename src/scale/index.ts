@@ -5,3 +5,4 @@ export * from "./ppm";
 export * from "./render-state";
 export * from "./camera";
 export * from "./quantity";
+export * from "./view";

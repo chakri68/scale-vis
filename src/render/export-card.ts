@@ -13,6 +13,7 @@
 import {
   basePPM,
   computeRenderState,
+  viewProjection,
   type Projection,
   type Metric,
 } from "../scale";
@@ -173,11 +174,9 @@ async function drawSpatial(
   const top = mode === "top";
   // Mirror SpatialStage.computeProjections(): which real dims fill along/across
   // and which silhouette's aspect. primaryMeters is the callout dimension.
-  const projs: Projection[] = items.map((it) => ({
-    along: it.length,
-    across: top ? it.width : it.height,
-    aspect: top ? it.topAspect : it.bboxAspect,
-  }));
+  const projs: Projection[] = items.map((it) =>
+    viewProjection(it, top ? "top" : "side"),
+  );
   const primaryMeters = items.map((it) =>
     mode === "length" ? it.length : top ? it.width : it.height,
   );

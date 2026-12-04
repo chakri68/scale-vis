@@ -57,3 +57,25 @@ describe("effectivePPM", () => {
     expect(effectivePPM(10, 3.5)).toBe(35);
   });
 });
+
+import { viewProjection } from "../../src/scale/view";
+
+describe("viewProjection", () => {
+  const base = { length: 10, height: 2, width: 4, bboxAspect: 5, topAspect: 2.5 };
+
+  it("scales by length by default; the other axis follows the art", () => {
+    expect(viewProjection(base, "side")).toEqual({ along: 10, across: 2, aspect: 5 });
+    expect(viewProjection(base, "top")).toEqual({ along: 10, across: 4, aspect: 2.5 });
+  });
+
+  it("scales by the declared spanning dim, appendages riding on the other axis", () => {
+    // Art 25% taller than the roof height (antennas): length still spans it.
+    const tank = { ...base, bboxAspect: 4, artExtent: { side: "length" as const } };
+    expect(viewProjection(tank, "side")).toEqual({ along: 10, across: 2.5, aspect: 4 });
+    // Wingspan spans the top art; drawn length follows the pose.
+    const quetz = { ...base, topAspect: 0.8, artExtent: { top: "width" as const } };
+    const p = viewProjection(quetz, "top");
+    expect(p.across).toBe(4);
+    expect(p.along).toBeCloseTo(3.2);
+  });
+});
