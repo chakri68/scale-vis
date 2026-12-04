@@ -5,10 +5,11 @@ import { GuessStage, fmtMeters } from "../../render/GuessStage";
 import { countUp } from "../../render/anim";
 import { stageColor } from "../../render/stage-color";
 import {
+  askDim,
+  askMeters,
+  askWord,
   openingGuess,
   pickRounds,
-  primaryDim,
-  primaryMeters,
   scoreEmoji,
   scoreGuess,
   verdict,
@@ -17,7 +18,6 @@ import {
 } from "../../game";
 import { GAME_ROUNDS } from "../../config";
 import type { SearchIndex } from "../../data/search";
-import type { Item } from "../../data/schema";
 import { compareHash } from "../router";
 import { copyText } from "../clipboard";
 import type { Page } from "./home";
@@ -30,7 +30,8 @@ interface Result {
   score: Score;
 }
 
-const word = (item: Item) => (primaryDim(item) === "length" ? "long" : "tall");
+const word = (r: Round) => askWord(askDim(r.mystery, r.view));
+const truthOf = (r: Round) => askMeters(r.mystery, r.view);
 
 function readBest(): number {
   try {
@@ -119,17 +120,20 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
   const beginRound = () => {
     phase = "guess";
     const round = rounds[i];
-    const { mystery, reference } = round;
+    const { mystery, reference, view } = round;
     roundLabel.textContent = `${i + 1}/${rounds.length}`;
-    const initial = openingGuess(reference);
-    stage!.setRound(reference, mystery, initial);
+    const initial = openingGuess(reference, view);
+    stage!.setRound(reference, mystery, view, initial);
     guessReadout.textContent = fmtMeters(stage!.getGuess());
 
     clear(prompt);
     prompt.append(
       el("div", { class: "play__q" }, [
+        view === "top"
+          ? el("span", { class: "play__view", text: "top-down" })
+          : "",
         "How ",
-        word(mystery),
+        word(round),
         " is a ",
         el("span", {
           class: "play__name",
@@ -162,7 +166,7 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
     phase = "revealing";
     const round = rounds[i];
     const guess = stage.getGuess();
-    const score = scoreGuess(guess, primaryMeters(round.mystery));
+    const score = scoreGuess(guess, truthOf(round));
     results.push({ round, guess, score });
     clear(actions);
     await stage.reveal();
@@ -183,15 +187,19 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
       ]),
       el("div", { class: "play__hint" }, [
         `You said ${fmtMeters(guess)}, the ${round.mystery.name} is ${fmtMeters(
-          primaryMeters(round.mystery),
-        )} ${word(round.mystery)}: ${offBy(score.ratio)}.`,
+          truthOf(round),
+        )} ${word(round)}: ${offBy(score.ratio)}.`,
       ]),
     );
     const last = i === rounds.length - 1;
     actions.append(
       el("a", {
         class: "play__link",
-        href: compareHash(round.reference.id, round.mystery.id),
+        href: compareHash(
+          round.reference.id,
+          round.mystery.id,
+          round.view === "top" ? "top" : undefined,
+        ),
         text: "compare these →",
       }),
       btn(last ? "See results" : "Next round →", "primary", next),
@@ -231,7 +239,7 @@ export function mountPlay(root: HTMLElement, index: SearchIndex): Page {
           el("span", { class: "play__row-name", text: r.round.mystery.name }),
           el("span", {
             class: "play__row-detail",
-            text: `${fmtMeters(r.guess)} vs ${fmtMeters(primaryMeters(r.round.mystery))}`,
+            text: `${fmtMeters(r.guess)} vs ${fmtMeters(truthOf(r.round))} ${word(r.round)}`,
           }),
           el("span", { class: "play__row-pts", text: String(r.score.points) }),
         ]),

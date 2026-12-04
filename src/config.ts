@@ -42,3 +42,6 @@ export const GAME_HEADROOM = 1.6;
 export const GAME_MIN_GLYPH_PX = 14; // smallest a guess can be dragged to
 export const GAME_REFIT_MS = 260; // camera pull-back after a drag
 export const GAME_REVEAL_MS = 900; // guess -> truth grow on submit
+// Chance a round is asked from above ("how wide?") instead of side-on. Only
+// items whose top art matches their numbers (within ASPECT_TOLERANCE) qualify.
+export const GAME_TOP_CHANCE = 0.35;
