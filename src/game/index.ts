@@ -17,7 +17,8 @@ export type View = "side" | "top";
 export type AskDim = PrimaryDim | "width";
 
 type Sized = Pick<Item, "length" | "height" | "anchor">;
-type Gameable = Sized & Pick<Item, "width" | "bboxAspect" | "topAspect">;
+type Gameable = Sized &
+  Pick<Item, "width" | "bboxAspect" | "topAspect" | "artExtent">;
 
 export interface Round<T = Item> {
   mystery: T; // the one you resize
@@ -55,22 +56,21 @@ const artMatches = (art: number, data: number) =>
   Number.isFinite(art) && Math.abs(art - data) / data <= ASPECT_TOLERANCE;
 
 /**
- * Whether an item's art can be trusted in a view: its measured aspect matches
- * the numbers within the load-time tolerance. A drawing that disagrees with
- * its data would make the right answer look wrong, so the item sits out that
- * view's rounds until the art is fixed (compare still shows it, with the dev
- * warning).
+ * Whether a view makes a fair round for this item. A round draws the item
+ * scaled by the dimension it asks about, so that dimension has to run edge to
+ * edge in the drawing; the other axis is free to include antennas, tails or a
+ * different pose (scale/view.ts).
+ *   - artExtent declared for the view: fair iff it names the asked dimension
+ *   - otherwise: both axes must agree with the numbers (no spanning dim is
+ *     known, so we only trust a drawing that matches them all)
  */
-export function sideReady(i: Pick<Item, "length" | "height" | "bboxAspect">): boolean {
-  return artMatches(i.bboxAspect, i.length / i.height);
+export function viewReady(i: Gameable, view: View): boolean {
+  const declared = i.artExtent?.[view];
+  if (declared) return declared === askDim(i, view);
+  return view === "top"
+    ? artMatches(i.topAspect, i.length / i.width)
+    : artMatches(i.bboxAspect, i.length / i.height);
 }
-
-export function topReady(i: Pick<Item, "length" | "width" | "topAspect">): boolean {
-  return artMatches(i.topAspect, i.length / i.width);
-}
-
-const ready = (i: Gameable, view: View) =>
-  view === "top" ? topReady(i) : sideReady(i);
 
 function shuffle<T>(xs: readonly T[], rng: Rng): T[] {
   const out = xs.slice();
@@ -87,9 +87,9 @@ function shuffle<T>(xs: readonly T[], rng: Rng): T[] {
  * and fall back to any fair partner otherwise. Items with no fair partner are
  * skipped, so the result can be shorter than `n` on a tiny inventory.
  *
- * Each round is top-down with probability `topChance` when the mystery's top
- * art is trustworthy and a fair top-ready reference exists; otherwise side-on.
- * Both items must have trustworthy art in the round's view.
+ * Each round is top-down with probability `topChance` when the mystery can be
+ * asked from above and a fair partner exists; otherwise side-on. Both items
+ * must make a fair round in that view (viewReady).
  */
 export function pickRounds<T extends Gameable & { id: string }>(
   items: readonly T[],
@@ -101,13 +101,13 @@ export function pickRounds<T extends Gameable & { id: string }>(
   const used = new Set<string>();
   const partners = (mystery: T, view: View) =>
     items.filter(
-      (r) => r.id !== mystery.id && ready(r, view) && withinRatio(r, mystery, view),
+      (r) => r.id !== mystery.id && viewReady(r, view) && withinRatio(r, mystery, view),
     );
   for (const mystery of shuffle(items, rng)) {
     if (rounds.length >= n) break;
     const views: View[] = [];
-    if (topReady(mystery) && rng() < topChance) views.push("top");
-    if (sideReady(mystery)) views.push("side");
+    if (viewReady(mystery, "top") && rng() < topChance) views.push("top");
+    if (viewReady(mystery, "side")) views.push("side");
     let view: View | undefined;
     let fair: T[] = [];
     for (const v of views) {

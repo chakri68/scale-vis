@@ -448,6 +448,7 @@
     "width": 2.0,
     "weight": 7400,
     "weightRange": [6400, 7500],
+    "artExtent": {"top": "length"},
     "sourceUrl": "https://en.wikipedia.org/wiki/Spinosaurus",
     "aliases": ["spino"],
     "description": "Longer than T. rex, and it spent much of its life in the water."
@@ -463,6 +464,7 @@
     "width": 10.5,
     "weight": 225,
     "weightRange": [200, 250],
+    "artExtent": {"top": "width"},
     "sourceUrl": "https://en.wikipedia.org/wiki/Quetzalcoatlus",
     "aliases": ["quetzal", "pterosaur", "pterodactyl"],
     "description": "A pterosaur, not technically a dinosaur. Giraffe-tall standing, with a small-plane wingspan."
@@ -493,6 +495,7 @@
     "width": 3.66,
     "weight": 61300,
     "weightRange": [54500, 73600],
+    "artExtent": {"side": "length", "top": "width"},
     "sourceUrl": "https://en.wikipedia.org/wiki/M1_Abrams",
     "aliases": ["tank", "abrams", "m1"],
     "description": "Main battle tank. Length is with the gun pointing forward."
@@ -508,6 +511,7 @@
     "width": 14.63,
     "weight": 5165,
     "weightRange": [5165, 10433],
+    "artExtent": {"side": "length"},
     "sourceUrl": "https://en.wikipedia.org/wiki/Boeing_AH-64_Apache",
     "aliases": ["helicopter", "ah-64", "apache"],
     "description": "Attack helicopter. Length and width include the spinning rotors."

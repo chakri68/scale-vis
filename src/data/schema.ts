@@ -25,6 +25,10 @@ export interface Item {
   weightRange?: [number, number]; // kg — don't fake precision
 
   anchor?: AnchorDim; // default framing (giraffe -> "height")
+  // Which real dimension runs edge to edge in each drawing, when it isn't
+  // length (see scale/view.ts). The other axis may then include appendages or
+  // a different pose, so the loader's drift check skips that view.
+  artExtent?: { side?: "length" | "height"; top?: "length" | "width" };
   sourceUrl?: string; // cite the number
 
   aliases: string[];
@@ -121,6 +125,23 @@ export function validateRawItem(x: unknown, index: number): RawItem {
     anchor = r.anchor;
   }
 
+  let artExtent: RawItem["artExtent"];
+  if (r.artExtent !== undefined) {
+    const ae = r.artExtent as Record<string, unknown>;
+    const ok =
+      typeof ae === "object" &&
+      ae !== null &&
+      Object.keys(ae).every((k) => k === "side" || k === "top") &&
+      (ae.side === undefined || ae.side === "length" || ae.side === "height") &&
+      (ae.top === undefined || ae.top === "length" || ae.top === "width");
+    if (!ok) {
+      throw new Error(
+        `${where}: "artExtent" must be { side?: "length"|"height", top?: "length"|"width" }`,
+      );
+    }
+    artExtent = ae as RawItem["artExtent"];
+  }
+
   const aliases = r.aliases ?? [];
   if (!Array.isArray(aliases) || aliases.some((a) => typeof a !== "string")) {
     throw new Error(`${where}: "aliases" must be a string[]`);
@@ -142,6 +163,7 @@ export function validateRawItem(x: unknown, index: number): RawItem {
     weight,
     weightRange,
     anchor,
+    artExtent,
     sourceUrl,
     aliases: aliases as string[],
     description,
